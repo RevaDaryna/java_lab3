@@ -144,4 +144,81 @@ class TelemetryStreamAnalyzerTest {
         assertThrows(IllegalArgumentException.class,
                 () -> analyzer.streamActiveMetrics(null, 5, 3));
     }
+
+     // calculateMovingAverages
+
+    @Test
+    @Timeout(2)
+    void calculatesMovingAveragesOnInfiniteStream() {
+        Stream<SensorMetric> stream = Stream.iterate(1, i -> i + 1)
+                .map(i -> metric("dev-A", "temp", i * 10));
+
+        List<Double> result = analyzer.calculateMovingAverages(stream, "temp", 3, 5);
+
+        assertEquals(List.of(10.0, 15.0, 20.0, 30.0, 40.0), result);
+    }
+
+    @Test
+    @Timeout(2)
+    void usesOnlyMetricsOfRequestedType() {
+        Stream<SensorMetric> stream = Stream.iterate(0, i -> i + 1)
+                .map(i -> metric("dev-A", i % 2 == 0 ? "temp" : "humidity", i));
+
+        List<Double> result = analyzer.calculateMovingAverages(stream, "temp", 2, 3);
+
+        assertEquals(List.of(0.0, 1.0, 3.0), result);
+    }
+
+    @Test
+    @Timeout(2)
+    void windowOfOneReturnsOriginalValues() {
+        List<Double> result = analyzer.calculateMovingAverages(
+                increasingValues("dev-A", "temp"), "temp", 1, 4);
+
+        assertEquals(List.of(0.0, 1.0, 2.0, 3.0), result);
+    }
+
+    @Test
+    @Timeout(2)
+    void gathererStopsReadingAfterOutputLimit() {
+        AtomicInteger counter = new AtomicInteger();
+        Stream<SensorMetric> stream = Stream.generate(
+                () -> metric("dev-A", "temp", counter.incrementAndGet()));
+
+        analyzer.calculateMovingAverages(stream, "temp", 2, 3);
+
+        assertEquals(3, counter.get());
+    }
+
+    @Test
+    void returnsAllAveragesWhenFiniteStreamIsShorterThanLimit() {
+        Stream<SensorMetric> stream = Stream.of(4, 8)
+                .map(v -> metric("dev-A", "temp", v));
+
+        List<Double> result = analyzer.calculateMovingAverages(stream, "temp", 3, 10);
+
+        assertEquals(List.of(4.0, 6.0), result);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void rejectsNonPositiveWindowSize(int windowSize) {
+        assertThrows(IllegalArgumentException.class,
+                () -> analyzer.calculateMovingAverages(Stream.empty(), "temp", windowSize, 5));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void rejectsNonPositiveOutputLimit(int outputLimit) {
+        assertThrows(IllegalArgumentException.class,
+                () -> analyzer.calculateMovingAverages(Stream.empty(), "temp", 3, outputLimit));
+    }
+
+    @Test
+    void calculateMovingAveragesRejectsNullArguments() {
+        assertThrows(IllegalArgumentException.class,
+                () -> analyzer.calculateMovingAverages(null, "temp", 3, 5));
+        assertThrows(IllegalArgumentException.class,
+                () -> analyzer.calculateMovingAverages(Stream.empty(), null, 3, 5));
+    }
 }
