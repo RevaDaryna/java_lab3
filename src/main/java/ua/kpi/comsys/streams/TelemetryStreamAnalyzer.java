@@ -1,5 +1,6 @@
 package ua.kpi.comsys.streams;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -21,5 +22,19 @@ public class TelemetryStreamAnalyzer {
         if (value == null) {
             throw new IllegalArgumentException(name + " cannot be null");
         }
+    }
+
+    public List<SensorMetric> streamActiveMetrics(Stream<SensorMetric> stream,
+                                                  double normalThreshold,
+                                                  int maxCount) {
+        requireNonNull(stream, "stream");
+        if (maxCount <= 0) {
+            throw new IllegalArgumentException("maxCount must be greater than 0");
+        }
+
+        return stream
+                .dropWhile(metric -> metric.value() <= normalThreshold)
+                .limit(maxCount)
+                .toList();
     }
 }
