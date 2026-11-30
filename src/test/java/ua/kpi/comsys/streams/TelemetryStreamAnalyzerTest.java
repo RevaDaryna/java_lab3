@@ -145,7 +145,7 @@ class TelemetryStreamAnalyzerTest {
                 () -> analyzer.streamActiveMetrics(null, 5, 3));
     }
 
-     // calculateMovingAverages
+    // calculateMovingAverages
 
     @Test
     @Timeout(2)
